@@ -36,6 +36,19 @@ def nearest_date(day, hh, mm, ref):
     return best
 
 
+def date_mdh(month, day, hh, ref):
+    """The analysis bulletin (CODSUS) says VALID MMDDHHZ, month first, with no minutes: the UTC datetime with the year nearest to ref."""
+    best = None
+    for y in (ref.year - 1, ref.year, ref.year + 1):
+        try:
+            c = datetime(y, month, day, hh, tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if best is None or abs(c - ref) < abs(best - ref):
+            best = c
+    return best
+
+
 def parse_pairs(tokens):
     pts = []
     for t in tokens:
@@ -59,8 +72,12 @@ def parse(text, kind):
     for l in lines[1:]:
         m = re.search(r"VALID (\d{2})(\d{2})(\d{2})Z", l)
         if m and ("PROG" in l or kind == "analysis"):
-            cur = {"valid_utc": nearest_date(int(m.group(1)), int(m.group(2)), int(m.group(3)), issued).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                   "kind": kind, "fronts": []}
+            g = [int(m.group(i)) for i in (1, 2, 3)]
+            # the forecast bulletin (CODSRP) says VALID DDHHMMZ; the analysis (CODSUS) says VALID MMDDHHZ. The analysis was read as DDHHMM until Nov 24 2026, which dated its frame to the 11th of the nearest month and,
+            # from the 24th (an hour of 24 or more), failed outright and stopped every fronts job.
+            valid = date_mdh(g[0], g[1], g[2], issued) if kind == "analysis" else nearest_date(g[0], g[1], g[2], issued)
+            if valid is None: continue   # an unreadable time skips that frame instead of stopping the whole job
+            cur = {"valid_utc": valid.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": kind, "fronts": []}
             frames.append(cur)
             continue
         tok = l.split()

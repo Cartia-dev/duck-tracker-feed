@@ -24,7 +24,8 @@ jobs:
       - name: Build fronts.json from the WPC bulletins
         run: |
           mkdir site
-          python3 fetch_fronts.py --out site/fronts.json
+          # a failed fronts build must not stop the snow build or the deploy (Nov 23 to 28 2026 it stopped both): the last published file is carried over
+          python3 fetch_fronts.py --out site/fronts.json || { echo "::warning::fronts build failed; keeping the last published fronts.json"; curl -sf "https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/fronts.json" -o site/fronts.json || rm -f site/fronts.json; }
       - name: Build snow.json (every 6 hours; in between the last published file is carried over)
         continue-on-error: true   # a failed snow run must not stop the fronts deploy; the old file stays and the app ignores it after 48 h
         run: |

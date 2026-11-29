@@ -40,6 +40,16 @@ class FrontsTest(unittest.TestCase):
         self.assertEqual([f["type"] for f in first], ["cold", "trough", "warm", "cold"])   # the far-off 10N 10W front is dropped
         self.assertEqual(first[0]["pts"][0], [-81.0, 36.0])
 
+    def test_analysis_bulletin_is_month_first(self):
+        text = "ASUS01 KWBC 250129\nCODSUS\n \nCODED SURFACE FRONTAL POSITIONS\nNWS WEATHER PREDICTION CENTER COLLEGE PARK MD\n828 PM EST TUE NOV 24 2026\n \nVALID 112500Z\nCOLD 3681 3385 3289\n$$\n"
+        issued, frames = ff.parse(text, "analysis")   # this bulletin once stopped every fronts job: the hour read as 25
+        self.assertEqual(issued, datetime(2026, 11, 25, 1, 29, tzinfo=timezone.utc))
+        self.assertEqual([f["valid_utc"] for f in frames], ["2026-11-25T00:00:00Z"]); self.assertEqual(frames[0]["fronts"][0]["type"], "cold")
+
+    def test_analysis_across_the_new_year(self):
+        self.assertEqual(ff.date_mdh(1, 1, 0, datetime(2026, 12, 31, 23, tzinfo=timezone.utc)), datetime(2027, 1, 1, 0, tzinfo=timezone.utc))
+        self.assertEqual(ff.date_mdh(12, 31, 18, datetime(2027, 1, 1, 1, tzinfo=timezone.utc)), datetime(2026, 12, 31, 18, tzinfo=timezone.utc))
+
     def test_day_of_month_across_month_end(self):
         ref = datetime(2026, 12, 1, 2, tzinfo=timezone.utc)
         self.assertEqual(ff.nearest_date(30, 18, 0, ref), datetime(2026, 11, 30, 18, tzinfo=timezone.utc))
